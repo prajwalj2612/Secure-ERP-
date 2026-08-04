@@ -1,6 +1,3 @@
-// Blockchain Security Module for Educational ERP
-// Implements immutable audit trails, credential verification, and smart contracts
-
 const crypto = require('crypto');
 
 class BlockchainSecurity {
@@ -183,7 +180,7 @@ class BlockchainSecurity {
   revokeCredential(credentialHash, reason, revokedBy) {
     for (const block of this.chain) {
       for (const tx of block.transactions) {
-        if (tx.type === 'CREDENTIAL_ISSUED' && 
+        if (tx.type === 'CREDENTIAL_ISSUED' &&
             tx.credential.credentialHash === credentialHash) {
           tx.credential.revoked = true;
           tx.credential.revokedAt = Date.now();
@@ -200,7 +197,95 @@ class BlockchainSecurity {
         }
       }
     }
-    throw new Error('Credential not found');
+    return null;
+  }
+
+  // Document Record for Student Documents
+  createDocumentRecord(documentData) {
+    const document = {
+      documentId: documentData.documentId,
+      studentId: documentData.studentId,
+      studentName: documentData.studentName,
+      documentType: documentData.documentType,
+      documentName: documentData.documentName,
+      fileHash: documentData.fileHash,
+      ipfsHash: documentData.ipfsHash,
+      timestamp: documentData.timestamp,
+      uploadedBy: documentData.uploadedBy,
+      documentHash: crypto.createHash('sha256')
+        .update(JSON.stringify({
+          documentId: documentData.documentId,
+          studentId: documentData.studentId,
+          fileHash: documentData.fileHash,
+          timestamp: documentData.timestamp
+        }))
+        .digest('hex')
+    };
+
+    const transaction = this.createTransaction({
+      type: 'DOCUMENT_UPLOADED',
+      document,
+      action: 'UPLOAD'
+    });
+
+    return {
+      documentHash: document.documentHash,
+      transactionHash: transaction,
+      blockNumber: this.chain.length
+    };
+  }
+
+  // Verification Record for Document Verification
+  createVerificationRecord(verificationData) {
+    const verification = {
+      documentId: verificationData.documentId,
+      studentId: verificationData.studentId,
+      studentName: verificationData.studentName,
+      documentType: verificationData.documentType,
+      documentName: verificationData.documentName,
+      fileHash: verificationData.fileHash,
+      verifiedBy: verificationData.verifiedBy,
+      verifiedByName: verificationData.verifiedByName,
+      verificationDate: verificationData.verificationDate,
+      verificationHash: crypto.createHash('sha256')
+        .update(JSON.stringify({
+          documentId: verificationData.documentId,
+          verifiedBy: verificationData.verifiedBy,
+          verificationDate: verificationData.verificationDate
+        }))
+        .digest('hex')
+    };
+
+    const transaction = this.createTransaction({
+      type: 'DOCUMENT_VERIFIED',
+      verification,
+      action: 'VERIFY'
+    });
+
+    return {
+      verificationHash: verification.verificationHash,
+      transactionHash: transaction,
+      blockNumber: this.chain.length
+    };
+  }
+
+  // Verify Document Record on Blockchain
+  verifyDocumentRecord(documentHash, transactionHash) {
+    for (const block of this.chain) {
+      for (const tx of block.transactions) {
+        if (tx.type === 'DOCUMENT_UPLOADED' &&
+            tx.document.documentHash === documentHash &&
+            tx.transactionHash === transactionHash) {
+          return {
+            isValid: true,
+            document: tx.document,
+            blockIndex: block.index,
+            timestamp: block.timestamp
+          };
+        }
+      }
+    }
+    return { isValid: false, reason: 'Document record not found on blockchain' };
   }
 
   // Grade Change Audit Trail

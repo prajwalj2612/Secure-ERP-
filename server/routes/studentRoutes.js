@@ -2,6 +2,8 @@ const express = require("express");
 
 const Student = require("../models/Student");
 const { buildStudentInsights, normalizeStudentAnalyticsInput } = require("../utils/analytics");
+const auth = require("../middleware/auth");
+const { rbac } = require("../middleware/rbac");
 
 const router = express.Router();
 
@@ -32,9 +34,17 @@ function getStudentWriteError(error) {
   return error?.message || "Unable to save student";
 }
 
-router.get("/", async (req, res) => {
+// GET /students - Admin and Student Section can see all students, Faculty can see their department students
+router.get("/", auth, async (req, res) => {
   try {
-    const students = await Student.find().sort({ createdAt: -1 }).lean({ virtuals: true });
+    let query = {};
+    
+    // Faculty can only see students from their department
+    if (req.user.role === 'faculty') {
+      query.branch = req.user.department;
+    }
+    
+    const students = await Student.find(query).sort({ createdAt: -1 }).lean({ virtuals: true });
     const normalizedStudents = students.map(normalizeStudentAnalyticsInput);
     const { enrichedStudents, summary } = buildStudentInsights(normalizedStudents);
 
@@ -44,7 +54,8 @@ router.get("/", async (req, res) => {
   }
 });
 
-router.get("/name/:name", async (req, res) => {
+// GET /students/name/:name - Students can only see their own data, others based on role
+router.get("/name/:name", auth, rbac.canAccessStudentData, async (req, res) => {
   try {
     const student = await Student.findOne({ name: req.params.name }).lean({ virtuals: true });
 
@@ -60,7 +71,8 @@ router.get("/name/:name", async (req, res) => {
   }
 });
 
-router.post("/", async (req, res) => {
+// POST /students - Only Admin and Student Section can create students
+router.post("/", auth, rbac.canAccessStudentSection, async (req, res) => {
   try {
     const student = await Student.create(req.body);
     res.status(201).json(student);
@@ -69,7 +81,8 @@ router.post("/", async (req, res) => {
   }
 });
 
-router.put("/:id", async (req, res) => {
+// PUT /students/:id - Only Admin and Student Section can update students
+router.put("/:id", auth, rbac.canAccessStudentSection, async (req, res) => {
   try {
     const student = await Student.findByIdAndUpdate(req.params.id, req.body, {
       new: true,
@@ -86,7 +99,8 @@ router.put("/:id", async (req, res) => {
   }
 });
 
-router.delete("/:id", async (req, res) => {
+// DELETE /students/:id - Only Admin can delete students
+router.delete("/:id", auth, rbac.isAdmin, async (req, res) => {
   try {
     const student = await Student.findByIdAndDelete(req.params.id);
 

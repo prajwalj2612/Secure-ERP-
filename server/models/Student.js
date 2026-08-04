@@ -12,6 +12,47 @@ const StudentSchema = new mongoose.Schema(
     attendanceRate: { type: Number, default: 0, min: 0, max: 100 },
     averageMarks: { type: Number, default: 0, min: 0, max: 100 },
     feeStatus: { type: String, enum: ["cleared", "pending"], default: "cleared" },
+    // Blockchain integration for tamper-proof record-keeping
+    blockchainHash: { 
+      type: String, 
+      index: true,
+      description: "Hash of student record on blockchain for integrity verification"
+    },
+    transactionHash: { 
+      type: String,
+      description: "Transaction hash for blockchain record"
+    },
+    blockNumber: { 
+      type: Number,
+      description: "Block number where record is stored"
+    },
+    isVerified: { 
+      type: Boolean, 
+      default: false,
+      description: "Whether record is verified on blockchain"
+    },
+    admissionStatus: { 
+      type: String, 
+      enum: ["pending", "approved", "rejected"], 
+      default: "pending" 
+    },
+    admissionDate: { 
+      type: Date 
+    },
+    admissionNotes: { 
+      type: String 
+    },
+    admissionUpdatedBy: { 
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User'
+    },
+    admissionUpdatedAt: { 
+      type: Date 
+    },
+    isActive: { 
+      type: Boolean, 
+      default: true 
+    }
   },
   {
     timestamps: true,
@@ -28,5 +69,10 @@ const StudentSchema = new mongoose.Schema(
 StudentSchema.virtual("outstandingAmount").get(function getOutstandingAmount() {
   return 0;
 });
+
+// Index for blockchain verification
+StudentSchema.index({ blockchainHash: 1 });
+StudentSchema.index({ admissionStatus: 1 });
+StudentSchema.index({ branch: 1, yearOfStudy: 1 });
 
 module.exports = mongoose.model("Student", StudentSchema);

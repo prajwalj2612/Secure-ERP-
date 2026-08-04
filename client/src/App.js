@@ -13,6 +13,8 @@ import FacultyDashboard from "./pages/FacultyDashboard";
 import StudentDashboard from "./pages/StudentDashboard";
 import StudentPerformance from "./pages/StudentPerformance";
 import AIAnalytics from "./pages/AIAnalytics";
+import StudentSectionDashboard from "./components/StudentSectionDashboard";
+import AccountsDashboard from "./components/AccountsDashboard";
 import Layout from "./components/Layout";
 import "./App.css";
 
@@ -41,6 +43,8 @@ function App() {
                   <Route path="/dashboard" element={
                     user?.role === "student" ? <StudentDashboard /> :
                     user?.role === "faculty" ? <FacultyDashboard /> :
+                    user?.role === "student_section" ? <StudentSectionDashboard user={user} /> :
+                    user?.role === "accounts" ? <AccountsDashboard /> :
                     <Dashboard />
                   } />
                   <Route path="/students" element={<PrivateRoute allowedRoles={["admin", "faculty"]}><Students /></PrivateRoute>} />

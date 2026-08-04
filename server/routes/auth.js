@@ -1,5 +1,6 @@
 const router = require("express").Router();
 const User = require("../models/User");
+const Student = require("../models/Student");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { appendLoginAudit } = require("../utils/loginAudit");
@@ -48,6 +49,30 @@ router.post("/signup", async (req, res) => {
     });
 
     await newUser.save();
+
+    // If role is student, create a corresponding Student record
+    if (role === 'student') {
+      const studentIdNo = `STU${Date.now()}${Math.floor(Math.random() * 1000)}`;
+      const rollNo = `ROLL${Date.now()}${Math.floor(Math.random() * 1000)}`;
+      
+      const newStudent = new Student({
+        studentIdNo,
+        name,
+        rollNo,
+        className: 'Not Assigned',
+        division: 'A',
+        branch: department || 'General',
+        yearOfStudy: 1,
+        attendanceRate: 0,
+        averageMarks: 0,
+        feeStatus: 'pending',
+        admissionStatus: 'pending'
+      });
+
+      await newStudent.save();
+      console.log(`Student record created for ${name} with ID: ${studentIdNo}`);
+    }
+
     res.status(201).json({ message: "User registered successfully" });
   } catch (err) {
     console.error("Signup Error:", err);

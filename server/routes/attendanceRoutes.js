@@ -2,6 +2,8 @@ const express = require("express");
 
 const Attendance = require("../models/Attendance");
 const Student = require("../models/Student");
+const auth = require("../middleware/auth");
+const { rbac } = require("../middleware/rbac");
 
 const router = express.Router();
 
@@ -14,11 +16,15 @@ async function syncStudentAttendanceRate(studentId) {
   await Student.findOneAndUpdate({ studentIdNo: studentId }, { attendanceRate });
 }
 
-router.get("/", async (req, res) => {
+// GET /attendance - Faculty can see their department, Admin can see all
+router.get("/", auth, async (req, res) => {
   try {
     const filters = {};
 
-    if (req.query.branch) {
+    // Faculty can only see their department's attendance
+    if (req.user.role === 'faculty') {
+      filters.branch = req.user.department;
+    } else if (req.query.branch) {
       filters.branch = req.query.branch;
     }
 
@@ -41,7 +47,8 @@ router.get("/", async (req, res) => {
   }
 });
 
-router.get("/student-name/:name", async (req, res) => {
+// GET /attendance/student-name/:name - Students can only see their own attendance
+router.get("/student-name/:name", auth, rbac.canAccessStudentData, async (req, res) => {
   try {
     const records = await Attendance.find({ studentName: req.params.name }).sort({ createdAt: -1 });
     res.json(records);
@@ -50,34 +57,42 @@ router.get("/student-name/:name", async (req, res) => {
   }
 });
 
-router.post("/", async (req, res) => {
+// POST /attendance - Only Faculty and Admin can mark attendance
+router.post("/", auth, rbac.canAccessFacultyOperations, async (req, res) => {
   try {
-    const payload = {
-      ...req.body,
-      department: req.body.department || req.body.branch || "",
-      yearOfStudy: Number(req.body.yearOfStudy || 1),
-    };
-
-    const record = await Attendance.findOneAndUpdate(
-      {
-        studentId: payload.studentId,
-        attendanceDate: payload.attendanceDate,
-        lectureName: payload.lectureName,
-      },
-      payload,
-      {
-        new: true,
-        upsert: true,
-        runValidators: true,
-        setDefaultsOnInsert: true,
-      }
-    );
-
-    await syncStudentAttendanceRate(payload.studentId);
-
-    res.status(201).json(record);
+    const attendance = await Attendance.create(req.body);
+    await syncStudentAttendanceRate(attendance.studentId);
+    res.status(201).json(attendance);
   } catch (error) {
-    res.status(400).json({ message: "Failed to save attendance", error: error.message });
+    res.status(400).json({ message: "Failed to create attendance record" });
+  }
+});
+
+// PUT /attendance/:id - Only Faculty and Admin can update attendance
+router.put("/:id", auth, rbac.canAccessFacultyOperations, async (req, res) => {
+  try {
+    const attendance = await Attendance.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    if (!attendance) {
+      return res.status(404).json({ message: "Attendance record not found" });
+    }
+    await syncStudentAttendanceRate(attendance.studentId);
+    res.json(attendance);
+  } catch (error) {
+    res.status(400).json({ message: "Failed to update attendance" });
+  }
+});
+
+// DELETE /attendance/:id - Only Admin can delete attendance
+router.delete("/:id", auth, rbac.isAdmin, async (req, res) => {
+  try {
+    const attendance = await Attendance.findByIdAndDelete(req.params.id);
+    if (!attendance) {
+      return res.status(404).json({ message: "Attendance record not found" });
+    }
+    await syncStudentAttendanceRate(attendance.studentId);
+    res.json({ message: "Attendance record deleted" });
+  } catch (error) {
+    res.status(500).json({ message: "Failed to delete attendance" });
   }
 });
 

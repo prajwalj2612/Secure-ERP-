@@ -22,6 +22,18 @@ const roleOptions = [
     description: "See attendance, marks, notices, and your academic updates.",
     badge: "Academic Portal",
   },
+  {
+    value: "student_section",
+    title: "Student Section Login",
+    description: "Verify documents, manage admissions, and oversee student records.",
+    badge: "Admissions Office",
+  },
+  {
+    value: "accounts",
+    title: "Accounts Login",
+    description: "Assign fees, process payments, and manage financial transactions.",
+    badge: "Finance Office",
+  },
 ];
 
 function Login() {
@@ -82,6 +94,11 @@ function Login() {
               <span>Student Access</span>
               <strong>Personal Portal</strong>
               <small className="tiny-label">attendance, results, and updates</small>
+            </div>
+            <div className="hero-metric">
+              <span>Student Section</span>
+              <strong>Admissions Hub</strong>
+              <small className="tiny-label">document verification and student records</small>
             </div>
           </div>
         </article>
